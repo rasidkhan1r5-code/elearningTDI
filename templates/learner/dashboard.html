@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/learner.css">
+{% endblock %}
+
+{% block body %}
+<div class="learner-layout">
+    <!-- Navigation -->
+    <nav class="learner-nav">
+        <div class="nav-brand">
+            <img src="https://www.tdi.fr/pub/menu/logo_header.png" alt="TDI Logo" style="max-height: 40px; margin-right: 15px;">
+        </div>
+        <div class="nav-links">
+            <a href="/learner/dashboard" class="nav-link active">📊 Tableau de bord</a>
+            <a href="/learner/catalog" class="nav-link">📚 Catalogue</a>
+        </div>
+        <div class="nav-user">
+            <a href="/learner/profile" class="nav-link" style="padding:0; margin-right: 15px;">👤 Mon Profil</a>
+            <span class="nav-user-name">{{ user.full_name }}</span>
+            {% if user.avatar_url %}
+            <img src="{{ user.avatar_url }}" alt="Avatar" class="avatar avatar-sm" style="object-fit: cover;">
+            {% else %}
+            <div class="avatar avatar-sm">{{ user.initials }}</div>
+            {% endif %}
+            <a href="/logout" class="nav-logout">Déconnexion</a>
+        </div>
+        <button class="mobile-nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('mobile-open')">☰</button>
+    </nav>
+
+    <!-- Content -->
+    <main class="learner-content">
+        <div class="page-header">
+            <h1>Bonjour, {{ user.first_name }} 👋</h1>
+            <p class="page-subtitle">Voici un résumé de votre progression</p>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon blue">📊</div>
+                <div class="stat-value">{{ "%.0f"|format(total_progress) }}%</div>
+                <div class="stat-label">Progression globale</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon orange">📖</div>
+                <div class="stat-value">{{ courses_in_progress|length }}</div>
+                <div class="stat-label">Formations en cours</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon green">✅</div>
+                <div class="stat-value">{{ courses_completed|length }}</div>
+                <div class="stat-label">Formations terminées</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon purple">🏆</div>
+                <div class="stat-value">{{ certificates|length }}</div>
+                <div class="stat-label">Certificats obtenus</div>
+            </div>
+        </div>
+
+        <!-- In Progress -->
+        {% if courses_in_progress %}
+        <div class="section-header">
+            <h2>📖 Formations en cours</h2>
+        </div>
+        <div class="course-grid" style="margin-bottom: var(--space-2xl);">
+            {% for progress in courses_in_progress %}
+            {% set course = courses.get(progress.course_id) %}
+            {% if course %}
+            <div class="course-card">
+                <div class="course-card-image {{ course.category.value|lower|replace(' ', '')|replace('é', 'e') if course.category else 'produits' }}"
+                     style="{% if course.accent_color %}background: {{ course.accent_color }};{% endif %} {% if course.cover_image_url %}background-image: linear-gradient(to bottom, rgba(15,23,42,0.2), rgba(15,23,42,0.8)), url('{{ course.cover_image_url }}'); background-size: cover; background-position: center;{% endif %}">
+                    <span class="course-icon">
+                        {% if course.category and course.category.value == 'Produits' %}📦{% elif course.category and course.category.value == 'Services' %}🛠️{% else %}📋{% endif %}
+                    </span>
+                    <span class="course-category-badge">{{ course.category.value if course.category else 'N/A' }}</span>
+                </div>
+                <div class="course-card-body">
+                    <h3>{{ course.title }}</h3>
+                    <p class="course-desc">{{ course.description|striptags|truncate(120) if course.description else '' }}</p>
+                    <div style="margin-top: auto;">
+                        <div class="progress-label">
+                            <span>Progression</span>
+                            <span>{{ "%.0f"|format(progress.completion_percentage) }}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" style="width: {{ progress.completion_percentage }}%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="course-card-footer">
+                    <a href="/learner/course/{{ course.id }}/start" class="btn btn-accent" style="width:100%">
+                        Continuer la formation →
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Completed -->
+        {% if courses_completed %}
+        <div class="section-header">
+            <h2>✅ Formations terminées</h2>
+        </div>
+        <div class="course-grid" style="margin-bottom: var(--space-2xl);">
+            {% for progress in courses_completed %}
+            {% set course = courses.get(progress.course_id) %}
+            {% if course %}
+            <div class="course-card">
+                <div class="course-card-image {{ course.category.value|lower|replace(' ', '')|replace('é', 'e') if course.category else 'produits' }}"
+                     style="{% if course.accent_color %}background: {{ course.accent_color }};{% endif %} {% if course.cover_image_url %}background-image: linear-gradient(to bottom, rgba(15,23,42,0.2), rgba(15,23,42,0.8)), url('{{ course.cover_image_url }}'); background-size: cover; background-position: center;{% endif %}">
+                    <span class="course-icon">🏆</span>
+                    <span class="course-category-badge">Terminé</span>
+                </div>
+                <div class="course-card-body">
+                    <h3>{{ course.title }}</h3>
+                    <p class="course-desc">{{ course.description|striptags|truncate(120) if course.description else '' }}</p>
+                    <div class="progress-label" style="margin-top: auto;">
+                        <span>Complété !</span>
+                        <span>100%</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-bar-fill" style="width: 100%"></div>
+                    </div>
+                </div>
+                <div class="course-card-footer">
+                    <a href="/learner/course/{{ course.id }}/complete" class="btn btn-primary" style="width:100%">
+                        🏆 Voir le certificat
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Discover -->
+        {% if recent_courses %}
+        <div class="section-header">
+            <h2>🆕 Formations disponibles</h2>
+            <a href="/learner/catalog" class="btn btn-outline btn-sm">Voir tout →</a>
+        </div>
+        <div class="course-grid">
+            {% for course in recent_courses %}
+            <div class="course-card">
+                <div class="course-card-image {{ course.category.value|lower|replace(' ', '')|replace('é', 'e') if course.category else 'produits' }}"
+                     style="{% if course.accent_color %}background: {{ course.accent_color }};{% endif %} {% if course.cover_image_url %}background-image: linear-gradient(to bottom, rgba(15,23,42,0.2), rgba(15,23,42,0.8)), url('{{ course.cover_image_url }}'); background-size: cover; background-position: center;{% endif %}">
+                    <span class="course-icon">
+                        {% if course.category and course.category.value == 'Produits' %}📦{% elif course.category and course.category.value == 'Services' %}🛠️{% else %}📋{% endif %}
+                    </span>
+                    <span class="course-category-badge">{{ course.category.value if course.category else 'N/A' }}</span>
+                </div>
+                <div class="course-card-body">
+                    <h3>{{ course.title }}</h3>
+                    <p class="course-desc">{{ course.description|striptags|truncate(120) if course.description else '' }}</p>
+                    <div class="course-card-meta">
+                        <span>📚 {{ course.module_count }} modules</span>
+                        <span>⏱️ {{ course.duration_minutes }} min</span>
+                    </div>
+                </div>
+                <div class="course-card-footer">
+                    <a href="/learner/course/{{ course.id }}" class="btn btn-outline" style="width:100%">Découvrir</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Empty State -->
+        {% if not courses_in_progress and not courses_completed and not recent_courses %}
+        <div class="empty-state">
+            <div class="empty-icon">📚</div>
+            <h3>Aucune formation disponible</h3>
+            <p>Contactez l'administrateur pour accéder aux formations de la plateforme.</p>
+        </div>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}

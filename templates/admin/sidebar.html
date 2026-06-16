@@ -1,0 +1,52 @@
+<aside class="admin-sidebar" id="adminSidebar">
+    <div class="sidebar-header">
+        <div class="sidebar-brand">
+            <img src="https://www.tdi.fr/pub/menu/logo_header.png" alt="TDI Logo" style="max-height: 40px;">
+        </div>
+    </div>
+    <nav class="sidebar-nav">
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Tableau de bord</div>
+            <a href="/admin/dashboard" class="sidebar-link {% if active_tab == 'dashboard' %}active{% endif %}">
+                <span class="link-icon">📊</span> Vue d'ensemble
+            </a>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Gestion</div>
+            <a href="/admin/users" class="sidebar-link {% if active_tab == 'users' %}active{% endif %}">
+                <span class="link-icon">👥</span> Utilisateurs
+            </a>
+            <a href="/admin/courses" class="sidebar-link {% if active_tab == 'courses' %}active{% endif %}">
+                <span class="link-icon">📚</span> Formations
+            </a>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Suivi</div>
+            <a href="/admin/reports" class="sidebar-link {% if active_tab == 'reports' %}active{% endif %}">
+                <span class="link-icon">📈</span> Rapports
+            </a>
+        </div>
+        <div class="sidebar-section">
+            <div class="sidebar-section-title">Support & Chat</div>
+            <a href="/admin/chat" class="sidebar-link {% if active_tab == 'chat' %}active{% endif %}">
+                <span class="link-icon">💬</span> Messagerie
+            </a>
+            <a href="/admin/documents" class="sidebar-link {% if active_tab == 'documents' %}active{% endif %}">
+                <span class="link-icon">📁</span> Documents partagés
+            </a>
+            <a href="/admin/feedbacks" class="sidebar-link {% if active_tab == 'feedbacks' %}active{% endif %}">
+                <span class="link-icon">💡</span> Suggestions
+            </a>
+        </div>
+    </nav>
+    <div class="sidebar-footer">
+        <div class="sidebar-user">
+            <div class="user-avatar">{{ user.initials }}</div>
+            <div class="sidebar-user-info">
+                <div class="name">{{ user.full_name }}</div>
+                <div class="role">Administrateur</div>
+            </div>
+        </div>
+        <a href="/logout" style="display:block;margin-top:var(--space-sm);font-size:0.75rem;color:rgba(255,255,255,0.5);text-align:center;">Déconnexion</a>
+    </div>
+</aside>

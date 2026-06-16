@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}E-Learning{% endblock %} — Plateforme de Formation</title>
+    <meta name="description" content="Plateforme e-learning interne de formation continue">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/base.css">
+    {% block styles %}{% endblock %}
+    <style>
+        /* Inline critical icon font replacement — using emoji/unicode */
+    </style>
+</head>
+<body>
+    {% block body %}{% endblock %}
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // ── Toast System ──────────────────────────────────
+        function showToast(message, type = 'success', duration = 3500) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+
+            const icons = { success: '✓', error: '✕', info: 'ℹ', warning: '⚠' };
+            toast.innerHTML = `<span>${icons[type] || ''}</span> ${message}`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('removing');
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+
+        // Check for URL params
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('success')) {
+            const messages = {
+                'created': 'Créé avec succès !',
+                'updated': 'Mis à jour avec succès !',
+                'deleted': 'Supprimé avec succès !',
+                'toggled': 'Statut modifié avec succès !',
+                'status_changed': 'Statut de la formation modifié !'
+            };
+            showToast(messages[urlParams.get('success')] || 'Action effectuée !', 'success');
+            // Clean URL
+            window.history.replaceState({}, '', window.location.pathname);
+        }
+        if (urlParams.get('error')) {
+            const messages = {
+                'email_exists': 'Un utilisateur avec cet email existe déjà.'
+            };
+            showToast(messages[urlParams.get('error')] || 'Une erreur est survenue.', 'error');
+            window.history.replaceState({}, '', window.location.pathname);
+        }
+    </script>
+
+    {% if user and user.role == 'learner' %}
+    {% include "learner/chatbot.html" %}
+    {% endif %}
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

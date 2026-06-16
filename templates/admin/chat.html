@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+{% block title %}Messagerie Support{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+<style>
+    .chat-container {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        background: var(--bg-card);
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--border-light);
+        box-shadow: var(--shadow-md);
+        height: calc(100vh - 120px);
+        overflow: hidden;
+    }
+    .chat-sidebar {
+        border-right: 1px solid var(--border-light);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--bg-card);
+    }
+    .chat-sidebar-header {
+        padding: var(--space-md) var(--space-lg);
+        border-bottom: 1px solid var(--border-light);
+    }
+    .chat-sidebar-header h3 {
+        font-size: 1rem;
+        font-weight: 700;
+    }
+    .chat-users-list {
+        flex: 1;
+        overflow-y: auto;
+    }
+    .chat-user-item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-md);
+        padding: var(--space-md) var(--space-lg);
+        border-bottom: 1px solid var(--border-light);
+        transition: background var(--transition-fast);
+    }
+    .chat-user-item:hover {
+        background: var(--bg);
+    }
+    .chat-user-item.active {
+        background: rgba(26, 46, 74, 0.04);
+        border-left: 4px solid var(--accent);
+    }
+    .chat-user-details {
+        flex: 1;
+        min-width: 0;
+    }
+    .chat-user-name {
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: var(--text-primary);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .chat-last-time {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        font-weight: 400;
+    }
+    .chat-last-msg {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 2px;
+    }
+    .chat-unread-badge {
+        background: var(--danger);
+        color: white;
+        font-size: 0.65rem;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: var(--radius-full);
+        margin-left: var(--space-xs);
+    }
+    .chat-main {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        background: var(--bg);
+    }
+    .chat-main-header {
+        padding: var(--space-md) var(--space-lg);
+        border-bottom: 1px solid var(--border-light);
+        background: var(--bg-card);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .chat-messages-area {
+        flex: 1;
+        padding: var(--space-lg);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-md);
+    }
+    .chat-message-group {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: var(--space-xs);
+    }
+    .chat-message-bubble {
+        max-width: 70%;
+        padding: var(--space-md);
+        border-radius: var(--radius-lg);
+        font-size: 0.875rem;
+        line-height: 1.5;
+        position: relative;
+    }
+    .chat-message-bubble.learner {
+        align-self: flex-start;
+        background: var(--bg-card);
+        border-bottom-left-radius: var(--radius-xs);
+        box-shadow: var(--shadow-sm);
+        border: 1px solid var(--border-light);
+    }
+    .chat-message-bubble.bot {
+        align-self: flex-start;
+        background: rgba(52, 152, 219, 0.08);
+        color: var(--text-secondary);
+        border: 1px solid rgba(52, 152, 219, 0.15);
+        border-bottom-left-radius: var(--radius-xs);
+        box-shadow: var(--shadow-sm);
+        white-space: pre-wrap;
+    }
+    .chat-message-bubble.bot a {
+        color: var(--info);
+        text-decoration: underline;
+        font-weight: 500;
+    }
+    .chat-message-bubble.trainer {
+        align-self: flex-end;
+        background: var(--primary-gradient);
+        color: var(--text-inverse);
+        border-bottom-right-radius: var(--radius-xs);
+        box-shadow: var(--shadow-sm);
+    }
+    .chat-message-time {
+        font-size: 0.6875rem;
+        opacity: 0.6;
+        margin-top: var(--space-xs);
+        text-align: right;
+    }
+    .chat-message-bubble.trainer .chat-message-time {
+        color: rgba(255, 255, 255, 0.8);
+    }
+    .chat-input-area {
+        padding: var(--space-md) var(--space-lg);
+        border-top: 1px solid var(--border-light);
+        background: var(--bg-card);
+    }
+    .chat-input-form {
+        display: flex;
+        gap: var(--space-md);
+        align-items: center;
+    }
+    .chat-textarea {
+        flex: 1;
+        padding: 12px var(--space-md);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-md);
+        background: var(--bg);
+        resize: none;
+        height: 48px;
+        font-size: 0.875rem;
+        transition: all var(--transition-fast);
+        outline: none;
+    }
+    .chat-textarea:focus {
+        border-color: var(--primary);
+        background: var(--bg-card);
+    }
+    .chat-send-btn {
+        height: 48px;
+        padding: 0 var(--space-xl);
+    }
+    .chat-empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        padding: var(--space-3xl);
+        color: var(--text-muted);
+        text-align: center;
+        background: var(--bg-card);
+    }
+    .chat-empty-icon {
+        font-size: 4rem;
+        margin-bottom: var(--space-lg);
+        opacity: 0.4;
+    }
+
+    @media (max-width: 768px) {
+        .chat-container {
+            grid-template-columns: 1fr;
+            height: calc(100vh - 140px);
+        }
+        .chat-sidebar.hidden-mobile {
+            display: none;
+        }
+        .chat-main.hidden-mobile {
+            display: none;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'chat' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Messagerie Support</div>
+            <div class="topbar-actions">
+                {% if active_thread %}
+                <a href="/admin/chat" class="btn btn-outline btn-sm show-mobile-only" style="display: none;">← Retour</a>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="admin-content" style="padding: 0;">
+            <div class="chat-container">
+                <!-- Sidebar Users List -->
+                <div class="chat-sidebar {% if active_thread %}hidden-mobile{% endif %}">
+                    <div class="chat-sidebar-header">
+                        <h3>Conversations apprenants</h3>
+                    </div>
+                    <div class="chat-users-list">
+                        {% if learners_list %}
+                            {% for item in learners_list %}
+                            <a href="/admin/chat?active_user_id={{ item.user.id }}" class="chat-user-item {% if active_thread and active_thread.user.id == item.user.id %}active{% endif %}">
+                                <div class="avatar avatar-sm">{{ item.user.initials }}</div>
+                                <div class="chat-user-details">
+                                    <div class="chat-user-name">
+                                        {{ item.user.full_name }}
+                                        <div style="display: flex; align-items: center;">
+                                            {% if item.last_message %}
+                                            <span class="chat-last-time">
+                                                {{ item.last_message.created_at.strftime('%H:%M') }}
+                                            </span>
+                                            {% endif %}
+                                            {% if item.unread_count > 0 %}
+                                            <span class="chat-unread-badge">{{ item.unread_count }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                    <div class="chat-last-msg">
+                                        {% if item.last_message %}
+                                            {% if item.last_message.sender == 'trainer' %}
+                                                Vous : {{ item.last_message.message }}
+                                            {% elif item.last_message.sender == 'bot' %}
+                                                [Assistant] : {{ item.last_message.message }}
+                                            {% else %}
+                                                {{ item.last_message.message }}
+                                            {% endif %}
+                                        {% else %}
+                                            Aucun message
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </a>
+                            {% endfor %}
+                        {% else %}
+                            <div style="padding: var(--space-xl); text-align: center; color: var(--text-muted); font-size: 0.875rem;">
+                                Aucune conversation active
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Chat Main Area -->
+                <div class="chat-main {% if not active_thread %}hidden-mobile{% endif %}">
+                    {% if active_thread %}
+                        <div class="chat-main-header">
+                            <div style="display: flex; align-items: center; gap: var(--space-md);">
+                                <a href="/admin/chat" class="btn btn-outline btn-icon btn-sm" id="btnBackMobile" style="border: none;">←</a>
+                                <div class="avatar avatar-sm">{{ active_thread.user.initials }}</div>
+                                <div>
+                                    <h4 style="font-size: 0.95rem; font-weight: 700;">{{ active_thread.user.full_name }}</h4>
+                                    <p style="margin: 0; font-size: 0.75rem; color: var(--text-muted);">{{ active_thread.user.email }}</p>
+                                </div>
+                            </div>
+                            <span class="badge badge-info">Apprenant</span>
+                        </div>
+
+                        <div class="chat-messages-area" id="chatMessagesArea">
+                            {% for msg in active_thread.messages %}
+                            <div class="chat-message-group">
+                                <div class="chat-message-bubble {{ msg.sender }}">
+                                    <div>{{ msg.message|safe }}</div>
+                                    <div class="chat-message-time">{{ msg.created_at.strftime('%d/%m/%Y %H:%M') }}</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="chat-input-area">
+                            <form action="/admin/chat/{{ active_thread.user.id }}/reply" method="POST" class="chat-input-form">
+                                <textarea name="message" class="chat-textarea" placeholder="Saisissez votre réponse ici..." required></textarea>
+                                <button type="submit" class="btn btn-primary chat-send-btn">Envoyer</button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <div class="chat-empty-state">
+                            <div class="chat-empty-icon">💬</div>
+                            <h3>Messagerie de Support</h3>
+                            <p>Sélectionnez un apprenant dans la liste de gauche pour afficher son historique de chat et lui répondre en direct.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Auto-scroll messages to bottom
+        const messagesArea = document.getElementById("chatMessagesArea");
+        if (messagesArea) {
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        // Auto-focus reply textarea
+        const textarea = document.querySelector(".chat-textarea");
+        if (textarea) {
+            textarea.focus();
+            // Enter key submits the form (unless Shift+Enter)
+            textarea.addEventListener("keydown", function(e) {
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    textarea.closest("form").submit();
+                }
+            });
+        }
+
+        // Handle back button on mobile
+        const backBtn = document.getElementById("btnBackMobile");
+        if (backBtn) {
+            // Only show it if width is mobile width
+            if (window.innerWidth > 768) {
+                backBtn.style.display = 'none';
+            }
+        }
+    });
+</script>
+{% endblock %}

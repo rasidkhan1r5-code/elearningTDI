@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/learner.css">
+{% endblock %}
+
+{% block body %}
+<div class="learner-layout">
+    <nav class="learner-nav">
+        <div class="nav-brand">
+            <img src="https://www.tdi.fr/pub/menu/logo_header.png" alt="TDI Logo" style="max-height: 40px; margin-right: 15px;">
+        </div>
+        <div class="nav-links">
+            <a href="/learner/dashboard" class="nav-link">📊 Tableau de bord</a>
+            <a href="/learner/catalog" class="nav-link">📚 Catalogue</a>
+        </div>
+        <div class="nav-user">
+            <a href="/learner/profile" class="nav-link" style="padding:0; margin-right: 15px;">👤 Mon Profil</a>
+            <span class="nav-user-name">{{ user.full_name }}</span>
+            {% if user.avatar_url %}
+            <img src="{{ user.avatar_url }}" alt="Avatar" class="avatar avatar-sm" style="object-fit: cover;">
+            {% else %}
+            <div class="avatar avatar-sm">{{ user.initials }}</div>
+            {% endif %}
+            <a href="/logout" class="nav-logout">Déconnexion</a>
+        </div>
+        <button class="mobile-nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('mobile-open')">☰</button>
+    </nav>
+
+    <main class="learner-content">
+        <!-- Hero -->
+        <div class="course-hero {{ 'produits' if course.category.value == 'Produits' else ('services' if course.category.value == 'Services' else 'procedures') }}"
+             style="{% if course.accent_color %}--accent: {{ course.accent_color }};{% endif %} {% if course.cover_image_url %}background-image: linear-gradient(to right, rgba(15,23,42,0.95), rgba(15,23,42,0.5)), url('{{ course.cover_image_url }}'); background-size: cover; background-position: center;{% endif %}">
+            <div style="position:relative;z-index:1;">
+                <span class="badge" style="background:rgba(255,255,255,0.2);color:white;margin-bottom:var(--space-md);display:inline-block;">
+                    {{ course.category.value }}
+                </span>
+                <h1>{{ course.title }}</h1>
+                <div class="quill-content" style="color:var(--text-secondary); margin-bottom:var(--space-lg); font-size:1.1rem; max-width:800px;">
+                    {{ course.description|safe if course.description else '' }}
+                </div>
+                <div class="course-hero-meta">
+                    <span>📚 {{ course.module_count }} modules</span>
+                    <span>📝 {{ course.lesson_count }} leçons</span>
+                    <span>⏱️ {{ course.duration_minutes }} min</span>
+                </div>
+
+                {% if progress %}
+                <div style="margin-top: var(--space-xl); max-width: 400px;">
+                    <div class="progress-label" style="color: rgba(255,255,255,0.8);">
+                        <span style="color:white;">Progression</span>
+                        <span style="color: #2ecc71;">{{ "%.0f"|format(progress.completion_percentage) }}%</span>
+                    </div>
+                    <div class="progress-bar" style="background: rgba(255,255,255,0.15);">
+                        <div class="progress-bar-fill" style="width: {{ progress.completion_percentage }}%"></div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div style="margin-top: var(--space-xl);">
+                    {% if progress and progress.is_completed %}
+                    <a href="/learner/course/{{ course.id }}/complete" class="btn btn-accent btn-lg">🏆 Voir mon certificat</a>
+                    {% elif progress %}
+                    <a href="/learner/course/{{ course.id }}/start" class="btn btn-accent btn-lg">Reprendre la formation →</a>
+                    {% else %}
+                    <a href="/learner/course/{{ course.id }}/start" class="btn btn-accent btn-lg">Commencer la formation →</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Modules List -->
+        <h2 style="margin-bottom: var(--space-lg);">Contenu de la formation</h2>
+
+        <div class="module-list">
+            {% for module in course.modules %}
+            {% set mod_completed = progress and module.id in progress.get_completed_module_ids() %}
+            {% set completed_lessons = progress.get_completed_lesson_ids() if progress else [] %}
+            <div class="module-item">
+                <div class="module-header">
+                    <div class="module-number {{ 'completed' if mod_completed else '' }}">
+                        {% if mod_completed %}✓{% else %}{{ loop.index }}{% endif %}
+                    </div>
+                    <div class="module-info">
+                        <h3>{{ module.title }}</h3>
+                        <p class="module-meta">
+                            {{ module.lesson_count }} leçons
+                            {% if module.quiz %} · 1 quiz{% endif %}
+                        </p>
+                    </div>
+                    <div class="module-status">
+                        {% if mod_completed %}
+                        <span class="badge badge-accent">Terminé</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="module-lessons">
+                    {% for lesson in module.lessons %}
+                    <a href="{% if progress %}/learner/lesson/{{ lesson.id }}{% else %}#{% endif %}"
+                       class="lesson-item {{ 'completed' if lesson.id in completed_lessons else '' }}">
+                        <span class="lesson-icon">{% if lesson.id in completed_lessons %}✓{% else %}{{ loop.index }}{% endif %}</span>
+                        <span>{{ lesson.title }}</span>
+                    </a>
+                    {% endfor %}
+                    {% if module.quiz %}
+                    {% set quiz_attempt = quiz_attempts.get(module.quiz.id) %}
+                    <a href="{% if progress %}/learner/quiz/{{ module.quiz.id }}{% else %}#{% endif %}"
+                       class="lesson-item {{ 'completed' if quiz_attempt and quiz_attempt.passed else '' }}">
+                        <span class="lesson-icon">{% if quiz_attempt and quiz_attempt.passed %}✓{% else %}?{% endif %}</span>
+                        <span>{{ module.quiz.title }}</span>
+                        {% if quiz_attempt %}
+                        <span class="badge {{ 'badge-accent' if quiz_attempt.passed else 'badge-danger' }}" style="margin-left:auto;">
+                            {{ "%.0f"|format(quiz_attempt.score) }}%
+                        </span>
+                        {% endif %}
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div style="margin-top: var(--space-xl); text-align:center;">
+            <a href="/learner/catalog" class="btn btn-outline">← Retour au catalogue</a>
+        </div>
+    </main>
+</div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Administration — Tableau de bord{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    <!-- Sidebar -->
+    {% set active_tab = 'dashboard' %}
+    {% include "admin/sidebar.html" %}
+
+    <!-- Main -->
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Tableau de bord</div>
+            <div class="topbar-actions">
+                <a href="/admin/course/new" class="btn btn-accent btn-sm">+ Nouvelle formation</a>
+            </div>
+        </header>
+
+        <main class="admin-content">
+            <!-- Stats -->
+            <div class="admin-stats">
+                <div class="admin-stat-card">
+                    <div class="stat-icon" style="background:rgba(52,152,219,0.1);color:#3498db;">👥</div>
+                    <div class="stat-content">
+                        <div class="stat-value">{{ active_learners }}</div>
+                        <div class="stat-label">Apprenants actifs</div>
+                    </div>
+                </div>
+                <div class="admin-stat-card">
+                    <div class="stat-icon" style="background:rgba(155,89,182,0.1);color:#9b59b6;">📚</div>
+                    <div class="stat-content">
+                        <div class="stat-value">{{ published_courses }}</div>
+                        <div class="stat-label">Formations publiées</div>
+                    </div>
+                </div>
+                <div class="admin-stat-card">
+                    <div class="stat-icon" style="background:rgba(39,174,96,0.1);color:#27ae60;">📈</div>
+                    <div class="stat-content">
+                        <div class="stat-value">{{ "%.0f"|format(completion_rate) }}%</div>
+                        <div class="stat-label">Taux de complétion</div>
+                    </div>
+                </div>
+                <div class="admin-stat-card">
+                    <div class="stat-icon" style="background:rgba(230,126,34,0.1);color:#e67e22;">🏆</div>
+                    <div class="stat-content">
+                        <div class="stat-value">{{ total_certificates }}</div>
+                        <div class="stat-label">Certificats délivrés</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panels -->
+            <div class="dashboard-grid">
+                <!-- Popular Courses -->
+                <div class="dashboard-panel">
+                    <div class="panel-header">
+                        <h3>📚 Formations les plus suivies</h3>
+                    </div>
+                    <div class="panel-body">
+                        {% if popular_courses %}
+                        {% for course in popular_courses %}
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border-light);">
+                            <div>
+                                <div style="font-weight:600;font-size:0.875rem;">{{ course.title }}</div>
+                                <div style="font-size:0.75rem;color:var(--text-muted);">{{ course.category }}</div>
+                            </div>
+                            <span class="badge badge-primary">{{ course.enrollment_count }} inscrits</span>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div class="empty-state" style="padding:var(--space-xl)">
+                            <p style="color:var(--text-muted);font-size:0.875rem;">Aucune inscription pour le moment</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="dashboard-panel">
+                    <div class="panel-header">
+                        <h3>🕒 Activité récente</h3>
+                    </div>
+                    <div class="panel-body">
+                        {% if recent_attempts %}
+                        {% for attempt in recent_attempts %}
+                        <div style="display:flex;align-items:center;gap:var(--space-md);padding:10px 0;border-bottom:1px solid var(--border-light);">
+                            <div class="avatar avatar-sm" style="font-size:0.625rem;">
+                                {{ attempt.user.initials if attempt.user else '?' }}
+                            </div>
+                            <div style="flex:1;">
+                                <div style="font-size:0.8125rem;font-weight:500;">
+                                    {{ attempt.user.full_name if attempt.user else 'Inconnu' }}
+                                </div>
+                                <div style="font-size:0.75rem;color:var(--text-muted);">
+                                    Quiz : {{ attempt.quiz.title if attempt.quiz else 'N/A' }}
+                                </div>
+                            </div>
+                            <span class="badge {{ 'badge-accent' if attempt.passed else 'badge-danger' }}">
+                                {{ "%.0f"|format(attempt.score) }}%
+                            </span>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div class="empty-state" style="padding:var(--space-xl)">
+                            <p style="color:var(--text-muted);font-size:0.875rem;">Aucune activité récente</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats Summary -->
+            <div style="margin-top:var(--space-xl);display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-md);">
+                <div class="card card-body text-center">
+                    <div style="font-size:1.5rem;font-weight:800;color:var(--primary);">{{ total_learners }}</div>
+                    <div style="font-size:0.8125rem;color:var(--text-muted);">Total apprenants</div>
+                </div>
+                <div class="card card-body text-center">
+                    <div style="font-size:1.5rem;font-weight:800;color:var(--primary);">{{ total_progress }}</div>
+                    <div style="font-size:0.8125rem;color:var(--text-muted);">Inscriptions totales</div>
+                </div>
+                <div class="card card-body text-center">
+                    <div style="font-size:1.5rem;font-weight:800;color:var(--primary);">{{ completed_progress }}</div>
+                    <div style="font-size:0.8125rem;color:var(--text-muted);">Formations achevées</div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

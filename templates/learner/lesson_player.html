@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/learner.css">
+{% endblock %}
+
+{% block body %}
+<div class="learner-layout" {% if course.accent_color %}style="--accent: {{ course.accent_color }};"{% endif %}>
+    <nav class="learner-nav">
+        <div class="nav-brand">
+            <img src="https://www.tdi.fr/pub/menu/logo_header.png" alt="TDI Logo" style="max-height: 40px; margin-right: 15px;">
+        </div>
+        <div class="nav-links">
+            <a href="/learner/dashboard" class="nav-link">📊 Tableau de bord</a>
+            <a href="/learner/catalog" class="nav-link">📚 Catalogue</a>
+        </div>
+        <div class="nav-user">
+            <a href="/learner/profile" class="nav-link" style="padding:0; margin-right: 15px;">👤 Mon Profil</a>
+            <span class="nav-user-name">{{ user.full_name }}</span>
+            {% if user.avatar_url %}
+            <img src="{{ user.avatar_url }}" alt="Avatar" class="avatar avatar-sm" style="object-fit: cover;">
+            {% else %}
+            <div class="avatar avatar-sm">{{ user.initials }}</div>
+            {% endif %}
+            <a href="/logout" class="nav-logout">Déconnexion</a>
+        </div>
+        <button class="mobile-nav-toggle" onclick="document.querySelector('.nav-links').classList.toggle('mobile-open')">☰</button>
+    </nav>
+
+    <div class="lesson-layout">
+        <!-- Sidebar -->
+        <aside class="lesson-sidebar">
+            <a href="/learner/course/{{ course.id }}" style="display:flex;align-items:center;gap:8px;font-size:0.8125rem;color:var(--text-muted);margin-bottom:var(--space-lg);">
+                ← {{ course.title }}
+            </a>
+
+            <!-- Progress -->
+            <div style="margin-bottom: var(--space-lg);">
+                <div class="progress-label">
+                    <span>Progression</span>
+                    <span>{{ "%.0f"|format(progress.completion_percentage) }}%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-bar-fill" style="width: {{ progress.completion_percentage }}%"></div>
+                </div>
+            </div>
+
+            {% for m in course.modules %}
+            <div class="sidebar-title">Module {{ loop.index }} — {{ m.title }}</div>
+            {% for l in m.lessons %}
+            <a href="/learner/lesson/{{ l.id }}"
+               class="sidebar-lesson {{ 'active' if l.id == lesson.id else '' }} {{ 'completed' if l.id in completed_lesson_ids else '' }}">
+                <span class="sidebar-dot"></span>
+                <span>{{ l.title }}</span>
+            </a>
+            {% endfor %}
+            {% if m.quiz %}
+            <a href="/learner/quiz/{{ m.quiz.id }}" class="sidebar-lesson" style="font-style:italic;">
+                <span class="sidebar-dot"></span>
+                <span>📝 {{ m.quiz.title }}</span>
+            </a>
+            {% endif %}
+            <div style="height: var(--space-md);"></div>
+            {% endfor %}
+        </aside>
+
+        <!-- Main Content -->
+        <main class="lesson-main">
+            <button class="mobile-sidebar-toggle" onclick="document.querySelector('.lesson-sidebar').classList.toggle('mobile-open')">
+                <span>☰</span> Voir le sommaire
+            </button>
+            <div class="lesson-breadcrumb">
+                <a href="/learner/course/{{ course.id }}">{{ course.title }}</a>
+                <span>›</span>
+                <a href="#">{{ module.title }}</a>
+                <span>›</span>
+                <span style="color: var(--text-primary); font-weight: 500;">{{ lesson.title }}</span>
+            </div>
+
+            <h1 style="font-size: 1.75rem; margin-bottom: var(--space-xl);">{{ lesson.title }}</h1>
+
+            <!-- Media -->
+            {% if lesson.media_type == 'youtube' and lesson.media_url %}
+            <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:var(--radius-lg);margin-bottom:var(--space-xl);">
+                <iframe src="{{ lesson.media_url }}"
+                        style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;"
+                        allowfullscreen></iframe>
+            </div>
+            {% elif lesson.media_type == 'image' and lesson.media_url %}
+            <img src="{{ lesson.media_url }}" alt="{{ lesson.title }}"
+                 style="border-radius:var(--radius-lg);margin-bottom:var(--space-xl);max-width:100%;">
+            {% elif lesson.media_type == 'video' and lesson.media_url %}
+            <video controls style="width:100%;border-radius:var(--radius-lg);margin-bottom:var(--space-xl);">
+                <source src="{{ lesson.media_url }}">
+            </video>
+            {% endif %}
+
+            <!-- Content -->
+            <div class="lesson-content">
+                {{ lesson.content|safe }}
+            </div>
+
+            <!-- Actions -->
+            <div class="lesson-actions">
+                {% if prev_lesson %}
+                <a href="/learner/lesson/{{ prev_lesson.id }}" class="btn btn-outline">
+                    ← Leçon précédente
+                </a>
+                {% else %}
+                <span></span>
+                {% endif %}
+
+                <form method="POST" action="/learner/lesson/{{ lesson.id }}/complete" style="display:inline;">
+                    {% if is_last_in_module and module.quiz %}
+                    <button type="submit" class="btn btn-accent btn-lg">
+                        Valider et passer au quiz →
+                    </button>
+                    {% elif next_item %}
+                    <button type="submit" class="btn btn-accent btn-lg">
+                        Leçon suivante →
+                    </button>
+                    {% else %}
+                    <button type="submit" class="btn btn-accent btn-lg">
+                        Terminer ✓
+                    </button>
+                    {% endif %}
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

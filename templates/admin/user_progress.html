@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Progression — {{ target_user.full_name }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'reports' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">
+                <a href="/admin/reports" style="color:var(--text-muted);">Rapports</a> ›
+                {{ target_user.full_name }}
+            </div>
+            <div class="topbar-actions"></div>
+        </header>
+
+        <main class="admin-content">
+            <!-- User Info -->
+            <div class="card card-body" style="margin-bottom:var(--space-xl);">
+                <div style="display:flex;align-items:center;gap:var(--space-lg);">
+                    <div class="avatar avatar-lg">{{ target_user.initials }}</div>
+                    <div>
+                        <h2>{{ target_user.full_name }}</h2>
+                        <p style="margin:0;color:var(--text-muted);">{{ target_user.email }}</p>
+                        <div style="margin-top:var(--space-sm);">
+                            <span class="badge {{ 'badge-accent' if target_user.is_active else 'badge-danger' }}">
+                                {{ 'Actif' if target_user.is_active else 'Inactif' }}
+                            </span>
+                            <span style="font-size:0.8125rem;color:var(--text-muted);margin-left:var(--space-md);">
+                                Inscrit le {{ target_user.created_at.strftime('%d/%m/%Y') if target_user.created_at else 'N/A' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress -->
+            <h3 style="margin-bottom:var(--space-lg);">📚 Formations ({{ progress_list|length }})</h3>
+
+            {% if progress_list %}
+            <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(350px, 1fr));gap:var(--space-lg);margin-bottom:var(--space-xl);">
+                {% for p in progress_list %}
+                {% set course = courses.get(p.course_id) %}
+                {% if course %}
+                <div class="card card-body">
+                    <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:var(--space-md);">
+                        <div>
+                            <h4 style="font-size:0.95rem;">{{ course.title }}</h4>
+                            <span class="badge {{ 'badge-accent' if p.is_completed else 'badge-info' }} mt-sm">
+                                {{ 'Terminé' if p.is_completed else 'En cours' }}
+                            </span>
+                        </div>
+                        <span style="font-size:1.5rem;font-weight:800;color:{{ 'var(--accent)' if p.is_completed else 'var(--primary)' }};">
+                            {{ "%.0f"|format(p.completion_percentage) }}%
+                        </span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-bar-fill" style="width:{{ p.completion_percentage }}%;"></div>
+                    </div>
+                    <div style="margin-top:var(--space-md);font-size:0.8125rem;color:var(--text-muted);">
+                        Commencé le {{ p.started_at.strftime('%d/%m/%Y') if p.started_at else 'N/A' }}
+                        {% if p.completed_at %}· Terminé le {{ p.completed_at.strftime('%d/%m/%Y') }}{% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding:var(--space-xl);">
+                <p style="color:var(--text-muted);">Cet utilisateur n'a commencé aucune formation.</p>
+            </div>
+            {% endif %}
+
+            <!-- Quiz Attempts -->
+            <h3 style="margin-bottom:var(--space-lg);">📝 Tentatives de quiz ({{ quiz_attempts|length }})</h3>
+
+            {% if quiz_attempts %}
+            <div class="card" style="margin-bottom:var(--space-xl);">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Quiz</th>
+                            <th>Score</th>
+                            <th>Résultat</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for attempt in quiz_attempts %}
+                        <tr>
+                            <td style="font-weight:500;">{{ attempt.quiz.title if attempt.quiz else 'N/A' }}</td>
+                            <td>
+                                <span style="font-weight:700;color:{{ 'var(--accent)' if attempt.passed else 'var(--danger)' }};">
+                                    {{ "%.0f"|format(attempt.score) }}%
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {{ 'badge-accent' if attempt.passed else 'badge-danger' }}">
+                                    {{ 'Réussi' if attempt.passed else 'Échoué' }}
+                                </span>
+                            </td>
+                            <td style="color:var(--text-muted);">{{ attempt.attempted_at.strftime('%d/%m/%Y %H:%M') if attempt.attempted_at else 'N/A' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+
+            <!-- Certificates -->
+            {% if certificates %}
+            <h3 style="margin-bottom:var(--space-lg);">🏆 Certificats ({{ certificates|length }})</h3>
+            <div style="display:flex;gap:var(--space-md);flex-wrap:wrap;">
+                {% for cert in certificates %}
+                {% set course = courses.get(cert.course_id) %}
+                <div class="card card-body" style="min-width:250px;">
+                    <div style="font-size:1.5rem;margin-bottom:var(--space-sm);">🏆</div>
+                    <div style="font-weight:600;font-size:0.875rem;">{{ course.title if course else 'N/A' }}</div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">
+                        Ref : {{ cert.certificate_uid }} · {{ cert.issued_at.strftime('%d/%m/%Y') if cert.issued_at else '' }}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="margin-top:var(--space-xl);">
+                <a href="/admin/reports" class="btn btn-outline">← Retour aux rapports</a>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

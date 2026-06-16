@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifier' if course else 'Nouvelle' }} formation{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+<link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+<style>
+    .ql-container { font-family: 'Inter', sans-serif; font-size: 1rem; min-height: 150px; background: white; border-radius: 0 0 8px 8px; }
+    .ql-toolbar { background: #f8f9fa; border-radius: 8px 8px 0 0; }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'courses' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">
+                <a href="/admin/courses" style="color:var(--text-muted);">Formations</a> ›
+                {{ course.title if course else 'Nouvelle formation' }}
+            </div>
+            <div class="topbar-actions"></div>
+        </header>
+
+        <main class="admin-content">
+            <!-- Course Info Form -->
+            <div class="editor-layout">
+                <div class="editor-main">
+                    <h2 style="margin-bottom:var(--space-lg);">Informations de la formation</h2>
+                    <form method="POST" action="/admin/course/save" id="courseForm">
+                        {% if course %}
+                        <input type="hidden" name="course_id" value="{{ course.id }}">
+                        {% endif %}
+
+                        <div class="form-group">
+                            <label class="form-label">Titre de la formation</label>
+                            <input type="text" name="title" class="form-input" value="{{ course.title if course else '' }}" required
+                                   placeholder="Ex: Maîtriser notre gamme de produits">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Description</label>
+                            <input type="hidden" name="description" id="courseDescInput" value="{{ course.description if course else '' }}">
+                            <div id="courseEditor">{{ course.description|safe if course and course.description else '' }}</div>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-md);">
+                            <div class="form-group">
+                                <label class="form-label">Couleur d'accentuation</label>
+                                <div style="display:flex;gap:10px;align-items:center;">
+                                    <input type="color" name="accent_color" class="form-input" style="width:50px;padding:2px;cursor:pointer;"
+                                           value="{{ course.accent_color if course and course.accent_color else '#1e40af' }}">
+                                    <span style="font-size:0.875rem;color:var(--text-muted);">Couleur principale de la formation</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">URL de l'image de couverture</label>
+                                <input type="text" name="cover_image_url" class="form-input"
+                                       value="{{ course.cover_image_url if course else '' }}" placeholder="https://...">
+                            </div>
+                        </div>
+
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-md);">
+                            <div class="form-group">
+                                <label class="form-label">Catégorie</label>
+                                <select name="category" class="form-select" required>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat }}" {{ 'selected' if course and course.category.value == cat else '' }}>{{ cat }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Statut</label>
+                                <select name="status" class="form-select">
+                                    <option value="draft" {{ 'selected' if not course or course.status.value == 'draft' else '' }}>Brouillon</option>
+                                    <option value="published" {{ 'selected' if course and course.status.value == 'published' else '' }}>Publié</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Durée (minutes)</label>
+                                <input type="number" name="duration_minutes" class="form-input"
+                                       value="{{ course.duration_minutes if course else 60 }}" min="0">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-accent">💾 Enregistrer la formation</button>
+                    </form>
+
+                    {% if course %}
+                    <!-- Modules -->
+                    <div class="module-accordion">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--space-lg);">
+                            <h2>Modules</h2>
+                            <button class="btn btn-primary btn-sm" onclick="document.getElementById('addModuleModal').classList.add('active')">
+                                + Ajouter un module
+                            </button>
+                        </div>
+
+                        {% if course.modules %}
+                        {% for module in course.modules %}
+                        <div class="accordion-item">
+                            <div class="accordion-header" onclick="this.parentElement.classList.toggle('open')">
+                                <h4>
+                                    <span style="color:var(--text-muted);font-weight:400;">Module {{ loop.index }} —</span>
+                                    {{ module.title }}
+                                </h4>
+                                <div class="accordion-actions" onclick="event.stopPropagation();">
+                                    <a href="/admin/module/{{ module.id }}/quiz/edit" class="btn btn-outline btn-sm">📝 Quiz</a>
+                                    <button class="btn btn-outline btn-sm" onclick="editModule({{ module.id }}, '{{ module.title }}', '{{ module.description or '' }}')">✏️</button>
+                                    <form method="POST" action="/admin/module/{{ module.id }}/delete" style="display:inline;"
+                                          onsubmit="return confirm('Supprimer ce module et tout son contenu ?');">
+                                        <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="accordion-body" style="display:none;">
+                                <!-- Lessons -->
+                                {% for lesson in module.lessons %}
+                                <div class="lesson-row">
+                                    <div class="lesson-title">{{ loop.index }}. {{ lesson.title }}</div>
+                                    <div class="lesson-row-actions">
+                                        <button class="btn btn-outline btn-sm" onclick="editLesson({{ lesson.id }}, '{{ lesson.title }}', `{{ lesson.content|replace('`', '') if lesson.content else '' }}`, '{{ lesson.media_type or '' }}', '{{ lesson.media_url or '' }}')">✏️</button>
+                                        <form method="POST" action="/admin/lesson/{{ lesson.id }}/delete" style="display:inline;"
+                                              onsubmit="return confirm('Supprimer cette leçon ?');">
+                                            <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                {% endfor %}
+
+                                {% if module.quiz %}
+                                <div class="lesson-row" style="border-left: 3px solid var(--accent);">
+                                    <div class="lesson-title">📝 {{ module.quiz.title }} ({{ module.quiz.question_count }} questions, seuil: {{ "%.0f"|format(module.quiz.passing_score) }}%)</div>
+                                    <a href="/admin/module/{{ module.id }}/quiz/edit" class="btn btn-outline btn-sm">Modifier le quiz</a>
+                                </div>
+                                {% endif %}
+
+                                <button class="btn btn-outline btn-sm" style="margin-top:var(--space-md);width:100%;"
+                                        onclick="openAddLesson({{ module.id }})">
+                                    + Ajouter une leçon
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% else %}
+                        <div class="empty-state" style="padding:var(--space-xl);">
+                            <p style="color:var(--text-muted);">Aucun module. Créez votre premier module pour cette formation.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                {% if course %}
+                <div class="editor-sidebar">
+                    <div class="sidebar-panel">
+                        <h4>Résumé</h4>
+                        <div style="font-size:0.875rem;color:var(--text-secondary);line-height:1.8;">
+                            <div>📚 {{ course.module_count }} modules</div>
+                            <div>📝 {{ course.lesson_count }} leçons</div>
+                            <div>⏱️ {{ course.duration_minutes }} minutes</div>
+                            <div style="margin-top:var(--space-sm);">
+                                <span class="badge {{ 'badge-accent' if course.status.value == 'published' else 'badge-warning' }}">
+                                    {{ 'Publié' if course.status.value == 'published' else 'Brouillon' }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sidebar-panel">
+                        <h4>Actions rapides</h4>
+                        <div style="display:flex;flex-direction:column;gap:var(--space-sm);">
+                            <form method="POST" action="/admin/course/{{ course.id }}/toggle-status">
+                                <button type="submit" class="btn {{ 'btn-outline' if course.status.value == 'published' else 'btn-accent' }} btn-sm" style="width:100%;">
+                                    {{ '📤 Dépublier' if course.status.value == 'published' else '📢 Publier' }}
+                                </button>
+                            </form>
+                            <a href="/admin/courses" class="btn btn-outline btn-sm" style="width:100%;">← Retour à la liste</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</div>
+
+{% if course %}
+<!-- Add Module Modal -->
+<div class="modal-overlay" id="addModuleModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Nouveau module</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" action="/admin/course/{{ course.id }}/module/add">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Titre du module</label>
+                    <input type="text" name="title" class="form-input" required placeholder="Ex: Introduction au catalogue">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <input type="hidden" name="description" id="addModuleDescInput">
+                    <div id="addModuleEditor"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Ajouter le module</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Module Modal -->
+<div class="modal-overlay" id="editModuleModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Modifier le module</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" id="editModuleForm">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Titre</label>
+                    <input type="text" name="title" id="editModuleTitle" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Description</label>
+                    <input type="hidden" name="description" id="editModuleDescInput">
+                    <div id="editModuleEditor"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Lesson Modal -->
+<div class="modal-overlay" id="addLessonModal">
+    <div class="modal" style="max-width:700px;">
+        <div class="modal-header">
+            <h3>Nouvelle leçon</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" id="addLessonForm">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Titre</label>
+                    <input type="text" name="title" class="form-input" required placeholder="Titre de la leçon">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Contenu de la leçon</label>
+                    <input type="hidden" name="content" id="addLessonContentInput">
+                    <div id="addLessonEditor" style="min-height: 250px;"></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 2fr;gap:var(--space-md);">
+                    <div class="form-group">
+                        <label class="form-label">Type de média</label>
+                        <select name="media_type" class="form-select">
+                            <option value="">Aucun</option>
+                            <option value="image">Image</option>
+                            <option value="video">Vidéo locale</option>
+                            <option value="youtube">YouTube</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">URL / Chemin du média</label>
+                        <input type="text" name="media_url" class="form-input" placeholder="https://...">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Ajouter la leçon</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Lesson Modal -->
+<div class="modal-overlay" id="editLessonModal">
+    <div class="modal" style="max-width:700px;">
+        <div class="modal-header">
+            <h3>Modifier la leçon</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" id="editLessonForm">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Titre</label>
+                    <input type="text" name="title" id="editLessonTitle" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Contenu de la leçon</label>
+                    <input type="hidden" name="content" id="editLessonContentInput">
+                    <div id="editLessonEditor" style="min-height: 250px;"></div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 2fr;gap:var(--space-md);">
+                    <div class="form-group">
+                        <label class="form-label">Type de média</label>
+                        <select name="media_type" id="editLessonMediaType" class="form-select">
+                            <option value="">Aucun</option>
+                            <option value="image">Image</option>
+                            <option value="video">Vidéo locale</option>
+                            <option value="youtube">YouTube</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">URL / Chemin du média</label>
+                        <input type="text" name="media_url" id="editLessonMediaUrl" class="form-input">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+<script>
+// Toolbar configuration for formatting
+const quillOptions = {
+    theme: 'snow',
+    modules: {
+        toolbar: [
+            [{ 'header': [2, 3, false] }],
+            ['bold', 'italic', 'underline', 'strike'],
+            ['blockquote', 'code-block'],
+            [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+            ['link', 'image', 'video'],
+            ['clean']
+        ]
+    }
+};
+
+// Initialize Quills
+const courseQuill = new Quill('#courseEditor', quillOptions);
+// Sync on form submit
+document.getElementById('courseForm').addEventListener('submit', () => {
+    document.getElementById('courseDescInput').value = courseQuill.root.innerHTML;
+});
+
+// Toggle accordion
+document.querySelectorAll('.accordion-item').forEach(item => {
+    const body = item.querySelector('.accordion-body');
+    if (body) body.style.display = item.classList.contains('open') ? 'block' : 'none';
+});
+
+document.querySelectorAll('.accordion-header').forEach(header => {
+    header.addEventListener('click', function() {
+        const body = this.nextElementSibling;
+        if (body) {
+            body.style.display = body.style.display === 'none' ? 'block' : 'none';
+        }
+    });
+});
+
+// Modals logic and Quill instances for modals
+let addModuleQuill, editModuleQuill, addLessonQuill, editLessonQuill;
+
+{% if course %}
+addModuleQuill = new Quill('#addModuleEditor', quillOptions);
+editModuleQuill = new Quill('#editModuleEditor', quillOptions);
+addLessonQuill = new Quill('#addLessonEditor', quillOptions);
+editLessonQuill = new Quill('#editLessonEditor', quillOptions);
+
+document.getElementById('addModuleModal').querySelector('form').addEventListener('submit', () => {
+    document.getElementById('addModuleDescInput').value = addModuleQuill.root.innerHTML;
+});
+document.getElementById('editModuleForm').addEventListener('submit', () => {
+    document.getElementById('editModuleDescInput').value = editModuleQuill.root.innerHTML;
+});
+document.getElementById('addLessonForm').addEventListener('submit', () => {
+    document.getElementById('addLessonContentInput').value = addLessonQuill.root.innerHTML;
+});
+document.getElementById('editLessonForm').addEventListener('submit', () => {
+    document.getElementById('editLessonContentInput').value = editLessonQuill.root.innerHTML;
+});
+{% endif %}
+
+function editModule(id, title, desc) {
+    document.getElementById('editModuleForm').action = `/admin/module/${id}/update`;
+    document.getElementById('editModuleTitle').value = title;
+    editModuleQuill.root.innerHTML = desc;
+    document.getElementById('editModuleModal').classList.add('active');
+}
+
+function openAddLesson(moduleId) {
+    document.getElementById('addLessonForm').action = `/admin/module/${moduleId}/lesson/add`;
+    addLessonQuill.root.innerHTML = ''; // Reset
+    document.getElementById('addLessonModal').classList.add('active');
+}
+
+function editLesson(id, title, content, mediaType, mediaUrl) {
+    document.getElementById('editLessonForm').action = `/admin/lesson/${id}/update`;
+    document.getElementById('editLessonTitle').value = title;
+    editLessonQuill.root.innerHTML = content;
+    document.getElementById('editLessonMediaType').value = mediaType;
+    document.getElementById('editLessonMediaUrl').value = mediaUrl;
+    document.getElementById('editLessonModal').classList.add('active');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Documents Partagés{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+<style>
+    .docs-layout {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: var(--space-xl);
+    }
+    .upload-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        padding: var(--space-lg);
+        box-shadow: var(--shadow-sm);
+        height: fit-content;
+        position: sticky;
+        top: 80px;
+    }
+    .document-list-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-sm);
+        padding: var(--space-lg);
+    }
+    .doc-item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--space-md);
+        border-bottom: 1px solid var(--border-light);
+        transition: background var(--transition-fast);
+    }
+    .doc-item-row:hover {
+        background: var(--bg);
+    }
+    .doc-item-row:last-child {
+        border-bottom: none;
+    }
+    .doc-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: var(--radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+        background: rgba(26, 46, 74, 0.05);
+        color: var(--primary);
+    }
+    .doc-details {
+        flex: 1;
+        margin-left: var(--space-md);
+        min-width: 0;
+    }
+    .doc-title {
+        font-weight: 600;
+        font-size: 0.9375rem;
+        color: var(--text-primary);
+        margin-bottom: 2px;
+    }
+    .doc-desc {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .doc-meta {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        display: flex;
+        gap: var(--space-md);
+        margin-top: 4px;
+    }
+    .alert-banner {
+        padding: var(--space-md);
+        border-radius: var(--radius-md);
+        margin-bottom: var(--space-lg);
+        font-size: 0.875rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+    .alert-success {
+        background: rgba(39, 174, 96, 0.1);
+        color: var(--accent-dark);
+        border: 1px solid rgba(39, 174, 96, 0.2);
+    }
+    .alert-danger {
+        background: rgba(231, 76, 60, 0.1);
+        color: var(--danger);
+        border: 1px solid rgba(231, 76, 60, 0.2);
+    }
+
+    @media (max-width: 992px) {
+        .docs-layout {
+            grid-template-columns: 1fr;
+        }
+        .upload-card {
+            position: static;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'documents' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Gestion des Documents Partagés</div>
+            <div class="topbar-actions"></div>
+        </header>
+
+        <main class="admin-content">
+            <!-- Notifications Banner -->
+            {% if request.query_params.get('success') %}
+                <div class="alert-banner alert-success">
+                    <span>✓</span>
+                    {% if request.query_params.get('success') == 'created' %}
+                        Le document a été mis en ligne avec succès et est maintenant téléchargeable par les apprenants via le chatbot.
+                    {% elif request.query_params.get('success') == 'deleted' %}
+                        Le document a bien été supprimé du serveur.
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if request.query_params.get('error') %}
+                <div class="alert-banner alert-danger">
+                    <span>⚠️</span>
+                    {% if request.query_params.get('error') == 'empty_file' %}
+                        Le fichier choisi est vide ou non valide.
+                    {% elif request.query_params.get('error') == 'not_found' %}
+                        Document introuvable sur le serveur.
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <div class="docs-layout">
+                <!-- Left: Upload Form -->
+                <div class="upload-card">
+                    <h3 style="margin-bottom: var(--space-md);">📤 Partager un document</h3>
+                    <form action="/admin/documents/upload" method="POST" enctype="multipart/form-data">
+                        <div class="form-group">
+                            <label class="form-label" for="title">Titre du document *</label>
+                            <input type="text" id="title" name="title" class="form-input" placeholder="Ex: Support de cours - Chapitre 1" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="description">Description</label>
+                            <textarea id="description" name="description" class="form-textarea" placeholder="Optionnel. Courte description pour le chatbot." style="min-height: 80px;"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="document_file">Fichier *</label>
+                            <input type="file" id="document_file" name="document_file" class="form-input" style="padding: 8px 12px;" required>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 4px;">PDF, ZIP, DOCX, etc. Max 10 Mo.</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: var(--space-sm);">Mettre en ligne</button>
+                    </form>
+                </div>
+
+                <!-- Right: Documents List -->
+                <div class="document-list-card">
+                    <h3 style="margin-bottom: var(--space-lg);">Fichiers partagés ({{ documents|length }})</h3>
+                    {% if documents %}
+                        <div style="display: flex; flex-direction: column;">
+                            {% for doc in documents %}
+                            <div class="doc-item-row">
+                                <div style="display: flex; align-items: center; min-width: 0; flex: 1;">
+                                    <div class="doc-icon">
+                                        {% if doc.file_path.endswith('.pdf') %}
+                                            📄
+                                        {% elif doc.file_path.endswith('.zip') or doc.file_path.endswith('.rar') or doc.file_path.endswith('.7z') %}
+                                            📦
+                                        {% elif doc.file_path.endswith('.doc') or doc.file_path.endswith('.docx') %}
+                                            📝
+                                        {% elif doc.file_path.endswith('.xls') or doc.file_path.endswith('.xlsx') %}
+                                            📊
+                                        {% else %}
+                                            📁
+                                        {% endif %}
+                                    </div>
+                                    <div class="doc-details">
+                                        <div class="doc-title" title="{{ doc.title }}">{{ doc.title }}</div>
+                                        {% if doc.description %}
+                                        <div class="doc-desc" title="{{ doc.description }}">{{ doc.description }}</div>
+                                        {% endif %}
+                                        <div class="doc-meta">
+                                            <span>Taille : {{ doc.file_size }}</span>
+                                            <span>•</span>
+                                            <span>Mis en ligne : {{ doc.uploaded_at.strftime('%d/%m/%Y à %H:%M') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="display: flex; gap: var(--space-xs); align-items: center; margin-left: var(--space-md);">
+                                    <a href="/learner/document/download/{doc_id}" class="btn btn-outline btn-sm btn-icon" style="display: none;">📥</a>
+                                    <!-- Wait, the download URL is /learner/document/download/{doc_id} -->
+                                    <a href="/learner/document/download/{{ doc.id }}" class="btn btn-outline btn-sm" title="Télécharger">📥 Télécharger</a>
+                                    <form action="/admin/documents/{{ doc.id }}/delete" method="POST" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce document ?');" style="display: inline;">
+                                        <button type="submit" class="btn btn-danger btn-sm btn-icon" title="Supprimer">🗑️</button>
+                                    </form>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="empty-state">
+                            <div class="empty-icon">📁</div>
+                            <h3>Aucun document partagé</h3>
+                            <p>Utilisez le formulaire à gauche pour mettre en ligne des fichiers de formation téléchargeables par vos élèves.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

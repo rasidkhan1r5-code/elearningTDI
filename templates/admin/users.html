@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Gestion des utilisateurs{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'users' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Gestion des utilisateurs</div>
+            <div class="topbar-actions">
+                <button class="btn btn-accent btn-sm" onclick="document.getElementById('createUserModal').classList.add('active')">+ Nouvel utilisateur</button>
+            </div>
+        </header>
+
+        <main class="admin-content">
+            <div class="card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Utilisateur</th>
+                            <th>Email</th>
+                            <th>Rôle</th>
+                            <th>Statut</th>
+                            <th>Progression</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td>
+                                <div class="user-cell">
+                                    <div class="user-avatar">{{ u.initials }}</div>
+                                    <div>
+                                        <div style="font-weight:600;color:var(--text-primary);">{{ u.full_name }}</div>
+                                        <div style="font-size:0.75rem;color:var(--text-muted);">
+                                            Inscrit le {{ u.created_at.strftime('%d/%m/%Y') if u.created_at else 'N/A' }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ u.email }}</td>
+                            <td>
+                                <span class="badge {{ 'badge-primary' if u.role.value == 'admin' else 'badge-info' }}">
+                                    {{ 'Admin' if u.role.value == 'admin' else 'Apprenant' }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {{ 'badge-accent' if u.is_active else 'badge-danger' }}">
+                                    {{ 'Actif' if u.is_active else 'Inactif' }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if u.role.value == 'learner' and user_stats.get(u.id) %}
+                                <div style="font-size:0.8125rem;">
+                                    {{ user_stats[u.id].completed }} terminée(s), {{ user_stats[u.id].in_progress }} en cours
+                                </div>
+                                {% elif u.role.value == 'admin' %}
+                                <span class="text-muted text-sm">—</span>
+                                {% else %}
+                                <span class="text-muted text-sm">Aucune activité</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="display:flex;gap:var(--space-xs);">
+                                    <button class="btn btn-outline btn-sm" onclick="editUser({{ u.id }}, '{{ u.first_name }}', '{{ u.last_name }}', '{{ u.email }}', '{{ u.role.value }}')">✏️</button>
+                                    <form method="POST" action="/admin/users/{{ u.id }}/toggle" style="display:inline;">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-danger' if u.is_active else 'btn-accent' }}" title="{{ 'Désactiver' if u.is_active else 'Activer' }}">
+                                            {{ '🔒' if u.is_active else '🔓' }}
+                                        </button>
+                                    </form>
+                                    {% if u.role.value == 'learner' %}
+                                    <a href="/admin/user/{{ u.id }}/progress" class="btn btn-outline btn-sm" title="Voir progression">📊</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Create User Modal -->
+<div class="modal-overlay" id="createUserModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Nouvel utilisateur</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" action="/admin/users/create">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Prénom</label>
+                    <input type="text" name="first_name" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nom</label>
+                    <input type="text" name="last_name" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mot de passe</label>
+                    <input type="password" name="password" class="form-input" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Rôle</label>
+                    <select name="role" class="form-select">
+                        <option value="learner">Apprenant</option>
+                        <option value="admin">Administrateur</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Créer l'utilisateur</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal-overlay" id="editUserModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Modifier l'utilisateur</h3>
+            <button class="modal-close" onclick="this.closest('.modal-overlay').classList.remove('active')">✕</button>
+        </div>
+        <form method="POST" id="editUserForm">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Prénom</label>
+                    <input type="text" name="first_name" id="editFirstName" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nom</label>
+                    <input type="text" name="last_name" id="editLastName" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" name="email" id="editEmail" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nouveau mot de passe (laisser vide pour ne pas changer)</label>
+                    <input type="password" name="password" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Rôle</label>
+                    <select name="role" id="editRole" class="form-select">
+                        <option value="learner">Apprenant</option>
+                        <option value="admin">Administrateur</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="this.closest('.modal-overlay').classList.remove('active')">Annuler</button>
+                <button type="submit" class="btn btn-accent">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editUser(id, firstName, lastName, email, role) {
+    document.getElementById('editUserForm').action = `/admin/users/${id}/update`;
+    document.getElementById('editFirstName').value = firstName;
+    document.getElementById('editLastName').value = lastName;
+    document.getElementById('editEmail').value = email;
+    document.getElementById('editRole').value = role;
+    document.getElementById('editUserModal').classList.add('active');
+}
+</script>
+{% endblock %}

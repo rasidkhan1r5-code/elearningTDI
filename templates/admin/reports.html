@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Rapports{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'reports' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Rapports & Suivi</div>
+            <div class="topbar-actions">
+                <a href="/admin/reports/export-csv" class="btn btn-primary btn-sm">📥 Exporter en CSV</a>
+            </div>
+        </header>
+
+        <main class="admin-content">
+            {% if learner_data %}
+            {% for data in learner_data %}
+            <div class="learner-report-card">
+                <div class="learner-report-header">
+                    <div style="display:flex;align-items:center;gap:var(--space-md);">
+                        <div class="avatar">{{ data.user.initials }}</div>
+                        <div>
+                            <div style="font-weight:700;font-size:1rem;">{{ data.user.full_name }}</div>
+                            <div style="font-size:0.8125rem;color:var(--text-muted);">{{ data.user.email }}</div>
+                        </div>
+                        <span class="badge {{ 'badge-accent' if data.user.is_active else 'badge-danger' }}">
+                            {{ 'Actif' if data.user.is_active else 'Inactif' }}
+                        </span>
+                    </div>
+                    <div class="learner-report-stats">
+                        <div class="learner-report-stat">
+                            <div class="stat-num" style="color:var(--info);">{{ data.total_courses }}</div>
+                            <div class="stat-lbl">Inscriptions</div>
+                        </div>
+                        <div class="learner-report-stat">
+                            <div class="stat-num" style="color:var(--accent);">{{ data.completed_courses }}</div>
+                            <div class="stat-lbl">Terminées</div>
+                        </div>
+                        <div class="learner-report-stat">
+                            <div class="stat-num" style="color:var(--primary);">{{ "%.0f"|format(data.avg_progress) }}%</div>
+                            <div class="stat-lbl">Progression moy.</div>
+                        </div>
+                        <div class="learner-report-stat">
+                            <div class="stat-num" style="color:var(--warning);">{{ data.quiz_passed }}/{{ data.quiz_attempts }}</div>
+                            <div class="stat-lbl">Quiz réussis</div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if data.courses %}
+                <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:var(--space-md);">
+                    {% for item in data.courses %}
+                    <div style="background:var(--bg);border-radius:var(--radius-md);padding:var(--space-md);">
+                        <div style="font-weight:600;font-size:0.875rem;margin-bottom:var(--space-sm);">{{ item.course.title }}</div>
+                        <div class="progress-label">
+                            <span style="font-size:0.75rem;">{{ 'Terminé ✓' if item.progress.is_completed else 'En cours' }}</span>
+                            <span style="font-size:0.75rem;">{{ "%.0f"|format(item.progress.completion_percentage) }}%</span>
+                        </div>
+                        <div class="progress-bar" style="height:6px;">
+                            <div class="progress-bar-fill" style="width:{{ item.progress.completion_percentage }}%;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="text-align:center;padding:var(--space-md);color:var(--text-muted);font-size:0.875rem;">
+                    Aucune formation commencée
+                </div>
+                {% endif %}
+
+                <div style="margin-top:var(--space-md);text-align:right;">
+                    <a href="/admin/user/{{ data.user.id }}/progress" class="btn btn-outline btn-sm">Voir le détail →</a>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">📊</div>
+                <h3>Aucun apprenant inscrit</h3>
+                <p>Les rapports s'afficheront lorsque des apprenants commenceront à suivre des formations.</p>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}

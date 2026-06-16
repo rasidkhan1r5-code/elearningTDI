@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% block title %}Éditeur de quiz — {{ module.title }}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+<style>
+    .quiz-editor-container { max-width: 800px; }
+    .question-block {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: var(--space-xl);
+        margin-bottom: var(--space-lg);
+        position: relative;
+        transition: all var(--transition-base);
+    }
+    .question-block:hover { box-shadow: var(--shadow-sm); }
+    .question-block .question-handle {
+        position: absolute;
+        top: var(--space-md);
+        right: var(--space-md);
+    }
+    .answer-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-md);
+        margin-bottom: var(--space-sm);
+    }
+    .answer-row input[type="text"] {
+        flex: 1;
+    }
+    .answer-row input[type="radio"] {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--accent);
+        cursor: pointer;
+    }
+    .answer-row label {
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'courses' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">
+                <a href="/admin/courses" style="color:var(--text-muted);">Formations</a> ›
+                <a href="/admin/course/{{ course.id }}/edit" style="color:var(--text-muted);">{{ course.title }}</a> ›
+                Quiz — {{ module.title }}
+            </div>
+            <div class="topbar-actions"></div>
+        </header>
+
+        <main class="admin-content">
+            <div class="quiz-editor-container">
+                <div class="card card-body" style="margin-bottom:var(--space-xl);">
+                    <h2 style="margin-bottom:var(--space-md);">📝 Éditeur de quiz</h2>
+                    <p style="color:var(--text-muted);font-size:0.875rem;">
+                        Module : <strong>{{ module.title }}</strong> ·
+                        Minimum 3 questions recommandé · Chaque question doit avoir une seule réponse correcte
+                    </p>
+                </div>
+
+                <form method="POST" action="/admin/module/{{ module.id }}/quiz/save" id="quizForm">
+                    <div class="card card-body" style="margin-bottom:var(--space-xl);">
+                        <div style="display:grid;grid-template-columns:2fr 1fr;gap:var(--space-md);">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label">Titre du quiz</label>
+                                <input type="text" name="quiz_title" class="form-input"
+                                       value="{{ quiz.title if quiz else ('Quiz — ' + module.title) }}" required>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label class="form-label">Score de passage (%)</label>
+                                <input type="number" name="passing_score" class="form-input"
+                                       value="{{ quiz.passing_score|int if quiz else 70 }}" min="1" max="100">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="questionsContainer">
+                        {% if quiz and quiz.questions %}
+                        {% for question in quiz.questions %}
+                        {% set q_index = loop.index0 %}
+                        <div class="question-block" data-index="{{ q_index }}">
+                            <div class="question-handle">
+                                <button type="button" class="btn btn-danger btn-sm" onclick="removeQuestion(this)">🗑️ Supprimer</button>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Question {{ loop.index }}</label>
+                                <input type="text" name="question_{{ q_index }}_text" class="form-input"
+                                       value="{{ question.text }}" required>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-md);">
+                                <div class="form-group">
+                                    <label class="form-label">Type</label>
+                                    <select name="question_{{ q_index }}_type" class="form-select" onchange="updateAnswerCount(this)">
+                                        <option value="mcq" {{ 'selected' if question.question_type == 'mcq' else '' }}>QCM (4 réponses)</option>
+                                        <option value="true_false" {{ 'selected' if question.question_type == 'true_false' else '' }}>Vrai / Faux</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Explication</label>
+                                    <input type="text" name="question_{{ q_index }}_explanation" class="form-input"
+                                           value="{{ question.explanation or '' }}" placeholder="Explication de la bonne réponse">
+                                </div>
+                            </div>
+                            <div class="form-label" style="margin-bottom:var(--space-sm);">Réponses (cochez la bonne réponse)</div>
+                            <div class="answers-container">
+                                {% for answer in question.answers %}
+                                <div class="answer-row">
+                                    <input type="radio" name="question_{{ q_index }}_correct" value="{{ loop.index0 }}"
+                                           {{ 'checked' if answer.is_correct else '' }} required>
+                                    <input type="text" name="question_{{ q_index }}_answer_{{ loop.index0 }}"
+                                           class="form-input" value="{{ answer.text }}" required>
+                                    <label>{{ 'Correcte' if answer.is_correct else '' }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% endif %}
+                    </div>
+
+                    <div style="text-align:center;margin-bottom:var(--space-xl);">
+                        <button type="button" class="btn btn-outline btn-lg" onclick="addQuestion('mcq')" style="width:100%;">
+                            + Ajouter une question QCM
+                        </button>
+                        <button type="button" class="btn btn-outline" onclick="addQuestion('true_false')" style="width:100%;margin-top:var(--space-sm);">
+                            + Ajouter une question Vrai/Faux
+                        </button>
+                    </div>
+
+                    <div style="display:flex;gap:var(--space-md);">
+                        <button type="submit" class="btn btn-accent btn-lg" style="flex:1;">💾 Enregistrer le quiz</button>
+                        <a href="/admin/course/{{ course.id }}/edit" class="btn btn-outline btn-lg">Annuler</a>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let questionCount = document.querySelectorAll('.question-block').length;
+
+function addQuestion(type) {
+    const idx = questionCount;
+    const answersHtml = type === 'true_false'
+        ? `<div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="0" required>
+                <input type="text" name="question_${idx}_answer_0" class="form-input" value="Vrai" required>
+           </div>
+           <div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="1" required>
+                <input type="text" name="question_${idx}_answer_1" class="form-input" value="Faux" required>
+           </div>`
+        : `<div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="0" required>
+                <input type="text" name="question_${idx}_answer_0" class="form-input" placeholder="Réponse A" required>
+           </div>
+           <div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="1" required>
+                <input type="text" name="question_${idx}_answer_1" class="form-input" placeholder="Réponse B" required>
+           </div>
+           <div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="2" required>
+                <input type="text" name="question_${idx}_answer_2" class="form-input" placeholder="Réponse C" required>
+           </div>
+           <div class="answer-row">
+                <input type="radio" name="question_${idx}_correct" value="3" required>
+                <input type="text" name="question_${idx}_answer_3" class="form-input" placeholder="Réponse D" required>
+           </div>`;
+
+    const block = document.createElement('div');
+    block.className = 'question-block';
+    block.dataset.index = idx;
+    block.innerHTML = `
+        <div class="question-handle">
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeQuestion(this)">🗑️ Supprimer</button>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Question ${idx + 1}</label>
+            <input type="text" name="question_${idx}_text" class="form-input" required placeholder="Posez votre question...">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-md);">
+            <div class="form-group">
+                <label class="form-label">Type</label>
+                <select name="question_${idx}_type" class="form-select">
+                    <option value="mcq" ${type === 'mcq' ? 'selected' : ''}>QCM (4 réponses)</option>
+                    <option value="true_false" ${type === 'true_false' ? 'selected' : ''}>Vrai / Faux</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Explication</label>
+                <input type="text" name="question_${idx}_explanation" class="form-input" placeholder="Explication de la bonne réponse">
+            </div>
+        </div>
+        <div class="form-label" style="margin-bottom:var(--space-sm);">Réponses (cochez la bonne réponse)</div>
+        <div class="answers-container">${answersHtml}</div>
+    `;
+
+    document.getElementById('questionsContainer').appendChild(block);
+    questionCount++;
+
+    // Scroll to new question
+    block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    block.style.animation = 'scaleIn 0.3s ease';
+}
+
+function removeQuestion(btn) {
+    if (!confirm('Supprimer cette question ?')) return;
+    const block = btn.closest('.question-block');
+    block.style.animation = 'slideOutRight 0.3s ease forwards';
+    setTimeout(() => {
+        block.remove();
+        reindexQuestions();
+    }, 300);
+}
+
+function reindexQuestions() {
+    const blocks = document.querySelectorAll('.question-block');
+    blocks.forEach((block, idx) => {
+        block.dataset.index = idx;
+        // Update labels
+        const label = block.querySelector('.form-label');
+        if (label) label.textContent = `Question ${idx + 1}`;
+        // Update field names
+        block.querySelectorAll('[name]').forEach(field => {
+            field.name = field.name.replace(/question_\d+/, `question_${idx}`);
+        });
+    });
+    questionCount = blocks.length;
+}
+
+// Form validation
+document.getElementById('quizForm').addEventListener('submit', function(e) {
+    const questions = document.querySelectorAll('.question-block');
+    if (questions.length < 1) {
+        e.preventDefault();
+        alert('Veuillez ajouter au moins une question.');
+        return;
+    }
+    // Check all questions have a correct answer selected
+    let valid = true;
+    questions.forEach((q, i) => {
+        const radios = q.querySelectorAll(`input[type="radio"]`);
+        const checked = q.querySelector(`input[type="radio"]:checked`);
+        if (!checked) {
+            valid = false;
+            q.style.borderColor = 'var(--danger)';
+        } else {
+            q.style.borderColor = 'var(--border)';
+        }
+    });
+    if (!valid) {
+        e.preventDefault();
+        alert('Veuillez sélectionner la bonne réponse pour chaque question.');
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Suggestions d'améliorations{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+<style>
+    .feedback-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--space-lg);
+        margin-bottom: var(--space-xl);
+    }
+    .f-stat-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius-lg);
+        padding: var(--space-md) var(--space-lg);
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        align-items: center;
+        gap: var(--space-md);
+    }
+    .f-stat-num {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--text-primary);
+        line-height: 1;
+    }
+    .f-stat-label {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: 600;
+    }
+    .feedback-content-text {
+        font-size: 0.875rem;
+        color: var(--text-primary);
+        background: var(--bg);
+        padding: var(--space-sm) var(--space-md);
+        border-radius: var(--radius-md);
+        border-left: 3px solid var(--primary-light);
+        max-width: 500px;
+        white-space: pre-wrap;
+    }
+    .status-select {
+        padding: 6px 10px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        border-radius: var(--radius-md);
+        border: 2px solid var(--border);
+        background: var(--bg);
+        cursor: pointer;
+        outline: none;
+        transition: all var(--transition-fast);
+    }
+    .status-select:focus {
+        border-color: var(--primary);
+    }
+    .alert-banner {
+        padding: var(--space-md);
+        border-radius: var(--radius-md);
+        margin-bottom: var(--space-lg);
+        font-size: 0.875rem;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+    }
+    .alert-success {
+        background: rgba(39, 174, 96, 0.1);
+        color: var(--accent-dark);
+        border: 1px solid rgba(39, 174, 96, 0.2);
+    }
+    .alert-danger {
+        background: rgba(231, 76, 60, 0.1);
+        color: var(--danger);
+        border: 1px solid rgba(231, 76, 60, 0.2);
+    }
+
+    @media (max-width: 992px) {
+        .feedback-stats {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+    @media (max-width: 576px) {
+        .feedback-stats {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'feedbacks' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Suggestions d'améliorations de l'outil</div>
+            <div class="topbar-actions"></div>
+        </header>
+
+        <main class="admin-content">
+            <!-- Notifications Banner -->
+            {% if request.query_params.get('success') == 'updated' %}
+                <div class="alert-banner alert-success">
+                    <span>✓</span> Le statut de la suggestion a bien été mis à jour.
+                </div>
+            {% endif %}
+
+            {% if request.query_params.get('error') == 'not_found' %}
+                <div class="alert-banner alert-danger">
+                    <span>⚠️</span> Suggestion d'amélioration introuvable.
+                </div>
+            {% endif %}
+
+            <!-- Statistics Cards -->
+            <div class="feedback-stats">
+                <div class="f-stat-card">
+                    <div style="font-size: 2rem;">💡</div>
+                    <div>
+                        <div class="f-stat-num">{{ feedbacks|length }}</div>
+                        <div class="f-stat-label">Total</div>
+                    </div>
+                </div>
+                <div class="f-stat-card">
+                    <div style="font-size: 2rem; color: var(--warning);">⏳</div>
+                    <div>
+                        <div class="f-stat-num">{{ feedbacks|selectattr('status', 'equalto', 'En attente')|list|length }}</div>
+                        <div class="f-stat-label">En attente</div>
+                    </div>
+                </div>
+                <div class="f-stat-card">
+                    <div style="font-size: 2rem; color: var(--info);">🔍</div>
+                    <div>
+                        <div class="f-stat-num">{{ feedbacks|selectattr('status', 'equalto', 'Examiné')|list|length }}</div>
+                        <div class="f-stat-label">Examiné</div>
+                    </div>
+                </div>
+                <div class="f-stat-card">
+                    <div style="font-size: 2rem; color: var(--success);">✓</div>
+                    <div>
+                        <div class="f-stat-num">{{ feedbacks|selectattr('status', 'equalto', 'Résolu')|list|length }}</div>
+                        <div class="f-stat-label">Résolu</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Feedbacks Table -->
+            <div class="card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 25%;">Élève</th>
+                            <th style="width: 45%;">Suggestion</th>
+                            <th style="width: 15%;">Date de soumission</th>
+                            <th style="width: 15%;">Statut & Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if feedbacks %}
+                            {% for f in feedbacks %}
+                            <tr>
+                                <td>
+                                    <div class="user-cell">
+                                        <div class="user-avatar">{{ f.user.initials }}</div>
+                                        <div>
+                                            <div style="font-weight: 600; color: var(--text-primary);">{{ f.user.full_name }}</div>
+                                            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ f.user.email }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="feedback-content-text">{{ f.content }}</div>
+                                </td>
+                                <td>
+                                    <div style="font-size: 0.875rem; color: var(--text-secondary);">
+                                        {{ f.created_at.strftime('%d/%m/%Y') }}
+                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">
+                                            {{ f.created_at.strftime('%H:%M') }}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <form action="/admin/feedbacks/{{ f.id }}/status" method="POST" style="display: flex; flex-direction: column; gap: var(--space-xs);">
+                                        <div>
+                                            {% if f.status == 'En attente' %}
+                                                <span class="badge badge-warning">En attente</span>
+                                            {% elif f.status == 'Examiné' %}
+                                                <span class="badge badge-info">Examiné</span>
+                                            {% elif f.status == 'Résolu' %}
+                                                <span class="badge badge-accent">Résolu</span>
+                                            {% else %}
+                                                <span class="badge badge-primary">{{ f.status }}</span>
+                                            {% endif %}
+                                        </div>
+                                        <select name="status" class="status-select" onchange="this.form.submit()">
+                                            <option value="" disabled selected>Modifier...</option>
+                                            <option value="En attente" {% if f.status == 'En attente' %}disabled{% endif %}>⏳ En attente</option>
+                                            <option value="Examiné" {% if f.status == 'Examiné' %}disabled{% endif %}>🔍 Examiné</option>
+                                            <option value="Résolu" {% if f.status == 'Résolu' %}disabled{% endif %}>✓ Résolu</option>
+                                        </select>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: var(--space-3xl);">
+                                    <div class="empty-state" style="padding: 0;">
+                                        <div class="empty-icon">💡</div>
+                                        <h3>Aucune suggestion pour le moment</h3>
+                                        <p>Les propositions d'améliorations soumises par vos élèves via le chatbot s'afficheront ici.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

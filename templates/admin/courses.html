@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Gestion des formations{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/css/admin.css">
+{% endblock %}
+
+{% block body %}
+<div class="admin-layout">
+    {% set active_tab = 'courses' %}
+    {% include "admin/sidebar.html" %}
+
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <button class="admin-mobile-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">☰</button>
+            <div class="topbar-title">Gestion des formations</div>
+            <div class="topbar-actions">
+                <a href="/admin/course/new" class="btn btn-accent btn-sm">+ Nouvelle formation</a>
+            </div>
+        </header>
+
+        <main class="admin-content">
+            {% if courses %}
+            <div class="card">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Formation</th>
+                            <th>Catégorie</th>
+                            <th>Statut</th>
+                            <th>Modules</th>
+                            <th>Inscrits</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for course in courses %}
+                        <tr>
+                            <td>
+                                <div style="font-weight:600;color:var(--text-primary);">{{ course.title }}</div>
+                                <div style="font-size:0.75rem;color:var(--text-muted);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                    {{ course.description or 'Pas de description' }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge category-{{ course.category.value|lower|replace(' ', '')|replace('é', 'e') }}">
+                                    {{ course.category.value }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {{ 'badge-accent' if course.status.value == 'published' else 'badge-warning' }}">
+                                    {{ 'Publié' if course.status.value == 'published' else 'Brouillon' }}
+                                </span>
+                            </td>
+                            <td>{{ course.module_count }} modules · {{ course.lesson_count }} leçons</td>
+                            <td>{{ enrollment_counts.get(course.id, 0) }}</td>
+                            <td>
+                                <div style="display:flex;gap:var(--space-xs);">
+                                    <a href="/admin/course/{{ course.id }}/edit" class="btn btn-outline btn-sm">✏️ Éditer</a>
+                                    <form method="POST" action="/admin/course/{{ course.id }}/toggle-status" style="display:inline;">
+                                        <button type="submit" class="btn btn-sm {{ 'btn-outline' if course.status.value == 'published' else 'btn-accent' }}">
+                                            {{ '📤 Dépublier' if course.status.value == 'published' else '📢 Publier' }}
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="/admin/course/{{ course.id }}/delete" style="display:inline;"
+                                          onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cette formation ?');">
+                                        <button type="submit" class="btn btn-danger btn-sm">🗑️</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">📚</div>
+                <h3>Aucune formation créée</h3>
+                <p>Commencez par créer votre première formation.</p>
+                <a href="/admin/course/new" class="btn btn-accent">+ Nouvelle formation</a>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}
